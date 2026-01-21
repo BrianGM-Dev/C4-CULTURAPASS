@@ -1,0 +1,34 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+LAYOUT_WITH_LEGEND()
+
+title C4 - Nivel 1 (Contexto) | CULTURA PASS
+
+
+Person(turista, "Visitante / Turista", "Usuario final (B2C)")
+Person(agencia, "Agencia de Viajes", "Canal B2B")
+Person(admin, "Administrador Cultural", "Gestiona cupos, tarifas, horarios")
+Person(control, "Control de Acceso", "Valida ingresos con QR")
+
+Boundary(culturaBoundary, "Sistema") {
+    System(culturaPass, "CULTURA PASS", "Venta Ticket y control de accesos para espacios culturales")
+}
+
+Boundary(externalSystems, "Sistemas Externos") {
+    System_Ext(pasarelaPago, "Pasarela de Pago (Niubiz)", "Procesa pagos online")
+    System_Ext(ventaPresencial, "Venta Presencial", "Registra ventas en puntos físicos")
+    System_Ext(interoperabilidad, "Servicios de Interoperabilidad", "Consultas a RENIEC y SERNAMP")
+    System_Ext(notificaciones, "Servicio de Notificaciones", "Correo/confirmaciones")
+}
+
+Rel(turista, culturaPass, "Compra y gestiona reservas")
+Rel(agencia, culturaPass, "Gestiona compras B2B")
+Rel(admin, culturaPass, "Administra parámetros y reportes")
+Rel(control, culturaPass, "Valida acceso")
+
+Rel(culturaPass, pasarelaPago, "Solicita/Confirma pagos")
+Rel(culturaPass, ventaPresencial, "Sincroniza cupos/ventas")
+Rel(culturaPass, interoperabilidad, "Consulta/Valida datos")
+Rel(culturaPass, notificaciones, "Envía tickets/avisos")
+
+@enduml

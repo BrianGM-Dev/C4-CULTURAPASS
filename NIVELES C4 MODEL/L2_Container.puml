@@ -1,0 +1,60 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_WITH_LEGEND()
+
+title C4 - Nivel 2 (Contenedores) | CULTURA PASS
+
+Person(turista, "Visitante / Turista", "Usuario final (B2C)")
+Person(agencia, "Agencia de Viajes", "Canal B2B")
+Person(admin, "Administrador Cultural", "Gestiona cupos, tarifas, horarios y reportes")
+Person(control, "Control de Acceso", "Valida ingreso mediante QR")
+
+System_Boundary(cp, "CULTURA PASS") {
+
+  Container(webB2C, "Portal Web B2C", "Angular", "Compra y gestión de reservas (visitantes)")
+  Container(webB2B, "Portal Web B2B (Agencias)", "Angular", "Gestión de compras y reservas para terceros")
+  Container(webAdmin, "Portal Administración", "Angular", "Administración funcional y operativa")
+  Container(webIngreso, "Portal / UI Control de Ingreso", "Angular", "Interfaz para validación de accesos (QR)")
+
+  Container(apiGateway, "API Gateway", "Kong", "Enrutamiento, seguridad perimetral y control de APIs")
+  Container(auth, "Servicio de Autenticación", "Keycloak", "SSO/OAuth2/OIDC, usuarios, roles y sesiones")
+
+  Container(backend, "Servicios Backend", "Spring Boot (Microservicios)", "Orquesta dominios: reservas, pagos, accesos, reportes, interoperabilidad, notificaciones")
+  Container(queue, "Colas y Eventos", "Apache Kafka", "Mensajería asíncrona para procesos y eventos de negocio")
+
+  ContainerDb(dbRel, "Base de Datos Transaccional", "PostgreSQL", "Reservas, pagos, accesos, auditoría, configuración")
+  ContainerDb(dbDoc, "Base de Datos Documental", "MongoDB", "Datos semi-estructurados, tracking/bitácoras y soporte operacional")
+  ContainerDb(objStore, "Repositorio de Documentos", "MinIO (S3)", "Almacenamiento de comprobantes, reportes y artefactos")
+
+}
+
+System_Ext(pasarelaPago, "Pasarela de Pago (Niubiz)", "Procesa pagos electrónicos y notifica resultados")
+System_Ext(ventaPresencial, "Sistema de Venta Presencial", "Registra ventas en puntos físicos y sincroniza cupos")
+System_Ext(interoperabilidad, "Servicios de Interoperabilidad", "Validación/consulta con entidades externas")
+System_Ext(correo, "Servicio de Correo", "Entrega de correos y confirmaciones (SMTP/Exchange)")
+
+Rel(turista, webB2C, "Compra/gestiona reservas", "HTTPS")
+Rel(agencia, webB2B, "Gestiona compras B2B", "HTTPS")
+Rel(admin, webAdmin, "Administra y reporta", "HTTPS")
+Rel(control, webIngreso, "Valida accesos", "HTTPS")
+
+Rel(webB2C, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(webB2B, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(webAdmin, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(webIngreso, apiGateway, "Consume APIs", "HTTPS/REST")
+
+Rel(apiGateway, auth, "Autenticación y autorización", "OIDC/OAuth2")
+
+Rel(apiGateway, backend, "Enruta solicitudes", "REST")
+
+Rel(backend, dbRel, "Lee/escribe", "SQL")
+Rel(backend, dbDoc, "Lee/escribe", "NoSQL")
+Rel(backend, objStore, "Guarda/recupera archivos", "S3 API")
+Rel(backend, queue, "Publica/consume eventos", "Kafka")
+
+Rel(backend, pasarelaPago, "Inicia pago / recibe confirmación", "API/Webhook")
+Rel(backend, ventaPresencial, "Sincroniza ventas/cupos", "API/Batch/Eventos")
+Rel(backend, interoperabilidad, "Consultas/validaciones", "API")
+Rel(backend, correo, "Envía tickets/avisos", "SMTP/API")
+
+@enduml

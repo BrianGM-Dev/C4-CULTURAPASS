@@ -1,0 +1,126 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_WITH_LEGEND()
+
+title C4 - Nivel 3 (Componentes - DDD / Microfrontends & Microservicios) | CULTURA PASS
+
+Person(turista, "Visitante/Turista (B2C)", "Compra boletos, gestiona reservas")
+Person(agencia, "Agencia (B2B)", "Compra y gestiona reservas para terceros")
+Person(admin, "Administrador Cultural", "Configura cupos, tarifas, horarios, reportes")
+Person(control, "Control de Ingreso", "Valida acceso en puerta con QR")
+Person_Ext(cajero, "Ventanilla / Venta Presencial", "Registra venta física (sistema externo)")
+
+
+System_Ext(niubiz, "Pasarela de Pago (Niubiz)", "Pagos online + webhooks")
+System_Ext(pide, "Interoperabilidad / Entidades", "Validaciones/consultas externas")
+System_Ext(smtp, "Servicio de Correo (SMTP/Exchange)", "Envío de tickets/avisos")
+System_Ext(pos, "Sistema Venta Presencial", "Registro ventas físicas + sincronización cupos")
+
+
+System_Boundary(cp, "CULTURA PASS") {
+
+  Container_Boundary(front, "Microfrontends (Angular)") {
+    Container(frontHome, "MF - Home", "Angular", "Landing / catálogo")
+    Container(frontLugar, "MF - Lugares", "Angular", "Detalle de lugar/turnos/cupos")
+    Container(frontPasarela, "MF - Pasarela", "Angular", "Checkout / flujo de pago")
+    Container(frontControl, "MF - Control Ingreso", "Angular", "Escaneo QR / validación")
+    Container(frontAdmin, "MF - Admin", "Angular", "Gestión operativa y reportes")
+    Container(frontReservaVisit, "MF - Reserva Visitante", "Angular", "Reserva B2C")
+    Container(frontReservaAg, "MF - Reserva Agencia", "Angular", "Reserva B2B")
+    Container(frontReservaPres, "MF - Reserva Presencial", "Angular", "Reserva en ventanilla")
+  }
+
+  
+  Container(apiGateway, "API Gateway", "Kong", "Enrutamiento, rate limit, políticas, trazabilidad")
+  Container(auth, "Autenticación", "Keycloak", "SSO/OIDC/OAuth2, roles, sesiones")
+
+  
+  Container_Boundary(ms, "Microservicios (DDD - Spring Boot)") {
+
+    Container(reservas, "MS Reservas", "Spring Boot", "Reserva, hold/expiración, cupos, eventos")
+    Container(reservasJobs, "Reservas Jobs", "Spring Boot", "Expiración automática / reconciliaciones")
+
+   
+    Container(pagos, "MS Pasarela/Pagos", "Spring Boot", "Integración Niubiz, confirmación, webhooks")
+    Container(recaudador, "MS Recaudación", "Spring Boot", "Consolidación pagos/ventas, conciliación")
+
+   
+    Container(controlIngreso, "MS Control Ingreso", "Spring Boot", "Validación QR, control de accesos en tiempo real")
+
+ 
+    Container(lugares, "MS Lugares", "Spring Boot", "Catálogo de lugares, horarios, capacidades")
+
+   
+    Container(reportes, "MS Reportes", "Spring Boot", "Dashboards, exportaciones, indicadores")
+
+ 
+    Container(interop, "MS Interoperabilidad", "Spring Boot", "Conectores a entidades, validaciones")
+
+  
+    Container(notificaciones, "MS Notificaciones", "Spring Boot", "Envío de tickets, avisos, plantillas")
+
+  
+    Container(comunes, "MS Comunes", "Spring Boot", "Catálogos compartidos, utilitarios, configuración")
+  }
+
+
+  Container(queue, "Colas y Eventos", "Apache Kafka", "Eventos de negocio (async)")
+  ContainerDb(pg, "BD Transaccional", "PostgreSQL", "Reservas, pagos, accesos, auditoría")
+  ContainerDb(mongo, "BD Documental", "MongoDB", "Bitácoras, tracking, soporte operacional")
+  ContainerDb(minio, "Repositorio Docs", "MinIO (S3)", "Comprobantes, reportes, artefactos")
+
+}
+
+
+Rel(turista, frontHome, "Navega/compra", "HTTPS")
+Rel(turista, frontReservaVisit, "Inicia reserva", "HTTPS")
+Rel(agencia, frontReservaAg, "Reserva B2B", "HTTPS")
+Rel(admin, frontAdmin, "Administra", "HTTPS")
+Rel(control, frontControl, "Valida QR", "HTTPS")
+Rel(cajero, frontReservaPres, "Venta presencial", "HTTPS")
+
+Rel(frontHome, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontLugar, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontPasarela, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontControl, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontAdmin, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontReservaVisit, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontReservaAg, apiGateway, "Consume APIs", "HTTPS/REST")
+Rel(frontReservaPres, apiGateway, "Consume APIs", "HTTPS/REST")
+
+Rel(apiGateway, auth, "Autenticación/Autorización", "OIDC/OAuth2")
+
+Rel(apiGateway, reservas, "APIs reserva/hold", "REST")
+Rel(apiGateway, lugares, "APIs catálogo/cupos", "REST")
+Rel(apiGateway, pagos, "APIs checkout/pago", "REST")
+Rel(apiGateway, controlIngreso, "APIs validación QR", "REST")
+Rel(apiGateway, reportes, "APIs reportes", "REST")
+Rel(apiGateway, interop, "APIs validación externa", "REST")
+Rel(apiGateway, notificaciones, "APIs notificación", "REST")
+Rel(apiGateway, comunes, "APIs comunes/config", "REST")
+
+Rel(reservas, queue, "Publica/consume eventos", "Kafka")
+Rel(pagos, queue, "Publica/consume eventos", "Kafka")
+Rel(recaudador, queue, "Consume eventos", "Kafka")
+Rel(controlIngreso, queue, "Consume eventos", "Kafka")
+Rel(notificaciones, queue, "Consume eventos", "Kafka")
+Rel(reportes, queue, "Consume eventos", "Kafka")
+Rel(reservasJobs, queue, "Consume/produce eventos", "Kafka")
+
+Rel(reservas, pg, "Lee/escribe", "SQL")
+Rel(pagos, pg, "Lee/escribe", "SQL")
+Rel(recaudador, pg, "Lee/escribe", "SQL")
+Rel(controlIngreso, pg, "Lee/escribe", "SQL")
+Rel(lugares, pg, "Lee/escribe", "SQL")
+Rel(reportes, mongo, "Lee", "NoSQL")
+Rel(notificaciones, mongo, "Tracking/bitácoras", "NoSQL")
+Rel(reportes, minio, "Genera/guarda reportes", "S3 API")
+Rel(pagos, minio, "Guarda comprobantes", "S3 API")
+
+Rel(pagos, niubiz, "Inicia pago / recibe webhook", "API/Webhook")
+Rel(interop, pide, "Consultas/validaciones", "API")
+Rel(notificaciones, smtp, "Envío de correos", "SMTP/API")
+Rel(reservas, pos, "Sincroniza cupos/ventas", "API/Batch/Eventos")
+Rel(cajero, pos, "Registra venta física", "Operación")
+
+@enduml

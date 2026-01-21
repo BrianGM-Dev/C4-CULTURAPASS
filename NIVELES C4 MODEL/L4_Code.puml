@@ -1,0 +1,182 @@
+@startuml
+title C4 - Nivel 4 (Código) | CULTURA PASS - Micro Servicio de Reservas
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+left to right direction
+
+package "dominio" as dominio {
+
+  class Reserva {
+    +idReserva: UUID
+    +idVisitante: String
+    +idLugar: String
+    +idTurno: String
+    +cantidad: int
+    +estado: EstadoReserva
+    +expiraEn: Instant
+    +montoTotal: Dinero
+    --
+    +confirmar(idPago: String)
+    +expirar()
+    +cancelar(motivo: String)
+  }
+
+  enum EstadoReserva {
+    EN_ESPERA_HOLD
+    CONFIRMADA
+    EXPIRADA
+    CANCELADA
+  }
+
+  class Dinero {
+    +monto: decimal
+    +moneda: String
+  }
+
+  class PoliticaCupos {
+    +asegurarCapacidad(idLugar, idTurno, cantidad)
+  }
+
+  class PoliticaPrecios {
+    +calcularTotal(idLugar, idTurno, cantidad, canal, tipoVisitante): Dinero
+  }
+
+  class PoliticaHold {
+    +crearHold(duracionMinutos): Instant
+    +estaExpirado(expiraEn): boolean
+  }
+}
+
+package "aplicacion" as app {
+
+  class CasoUsoCrearReserva {
+    +ejecutar(cmd: ComandoCrearReserva): ReservaCreada
+  }
+
+  class CasoUsoConfirmarReserva {
+    +ejecutar(cmd: ComandoConfirmarReserva): ReservaConfirmada
+  }
+
+  class JobExpirarReservas {
+    +ejecutar(): void
+  }
+
+  class ComandoCrearReserva {
+    +idVisitante: String
+    +idLugar: String
+    +idTurno: String
+    +cantidad: int
+    +canal: String  'B2C/B2B/PRESENCIAL
+    +tipoVisitante: String
+  }
+
+  class ComandoConfirmarReserva {
+    +idReserva: UUID
+    +idPago: String
+  }
+
+  interface RepositorioReservas {
+    +guardar(reserva: Reserva): void
+    +buscarPorId(id: UUID): Reserva
+    +buscarExpiradas(ahora: Instant): List<Reserva>
+  }
+
+  interface PublicadorEventos {
+    +publicar(evento): void
+  }
+
+  interface PasarelaPagos {
+    +verificarPago(idPago: String): boolean
+  }
+}
+
+package "infraestructura" as infra {
+
+  class ControladorReservas {
+    +POST /reservas
+    +POST /reservas/{id}/confirmar
+    +GET  /disponibilidad
+  }
+
+  class RepositorioReservasPostgreSQL {
+    +guardar(...)
+    +buscarPorId(...)
+    +buscarExpiradas(...)
+  }
+
+  class PublicadorEventosKafka {
+    +publicar(...)
+  }
+
+  class ClienteServicioPagos {
+    +verificarPago(...)
+  }
+
+  class EntidadReserva {
+    +id: UUID
+    +estado: String
+    +expiraEn: timestamp
+  }
+
+  class MapeadorReserva {
+    +aEntidad(reserva: Reserva): EntidadReserva
+    +aDominio(entidad: EntidadReserva): Reserva
+  }
+}
+
+package "contratos.eventos" as eventos {
+
+  class ReservaCreada {
+    +idReserva: UUID
+    +idLugar: String
+    +idTurno: String
+    +cantidad: int
+    +expiraEn: Instant
+  }
+
+  class ReservaConfirmada {
+    +idReserva: UUID
+    +idPago: String
+  }
+
+  class ReservaExpirada {
+    +idReserva: UUID
+  }
+}
+
+infra.ControladorReservas --> app.CasoUsoCrearReserva
+infra.ControladorReservas --> app.CasoUsoConfirmarReserva
+
+app.CasoUsoCrearReserva --> dominio.PoliticaCupos
+app.CasoUsoCrearReserva --> dominio.PoliticaPrecios
+app.CasoUsoCrearReserva --> dominio.PoliticaHold
+app.CasoUsoCrearReserva --> app.RepositorioReservas
+app.CasoUsoCrearReserva --> app.PublicadorEventos
+app.CasoUsoCrearReserva --> dominio.Reserva
+
+app.CasoUsoConfirmarReserva --> app.PasarelaPagos
+app.CasoUsoConfirmarReserva --> app.RepositorioReservas
+app.CasoUsoConfirmarReserva --> app.PublicadorEventos
+app.CasoUsoConfirmarReserva --> dominio.Reserva
+
+app.JobExpirarReservas --> app.RepositorioReservas
+app.JobExpirarReservas --> app.PublicadorEventos
+app.JobExpirarReservas --> dominio.PoliticaHold
+
+app.RepositorioReservas <|.. infra.RepositorioReservasPostgreSQL
+app.PublicadorEventos <|.. infra.PublicadorEventosKafka
+app.PasarelaPagos <|.. infra.ClienteServicioPagos
+
+infra.RepositorioReservasPostgreSQL --> infra.MapeadorReserva
+infra.MapeadorReserva --> infra.EntidadReserva
+
+app.PublicadorEventos --> eventos.ReservaCreada
+app.PublicadorEventos --> eventos.ReservaConfirmada
+app.PublicadorEventos --> eventos.ReservaExpirada
+
+dominio.Reserva --> dominio.Dinero
+dominio.Reserva --> dominio.EstadoReserva
+
+@enduml

@@ -1,0 +1,64 @@
+@startuml
+title UML - Componentes (alto nivel) | CULTURA PASS
+skinparam componentStyle rectangle
+skinparam shadowing false
+left to right direction
+
+actor "Visitante\n(B2C)" as turista
+actor "Agencia\n(B2B)" as agencia
+actor "Admin" as admin
+actor "Control de Acceso" as control
+
+component "Portal Web\n(B2C/B2B/Admin/Ingreso)\nAngular" as web
+component "API Gateway\nKong" as kong
+component "Identity Provider\nKeycloak" as keycloak
+
+package "Backend (Spring Boot)" {
+  component "Servicio Reservas" as reservas
+  component "Servicio Pagos" as pagos
+  component "Servicio Control Ingreso" as ingreso
+  component "Servicio Interoperabilidad" as interop
+  component "Servicio Notificaciones" as notif
+  component "Servicio Reportes" as reportes
+}
+
+queue "Kafka\n(Event Bus)" as kafka
+database "PostgreSQL" as pg
+database "MongoDB" as mongo
+component "MinIO\n(Repositorio Docs)" as minio
+
+cloud "Pasarela Pago\nNiubiz" as niubiz
+cloud "Servicios Interoperabilidad\n(PIDE/Entidades)" as pide
+cloud "SMTP/Exchange" as smtp
+component "Venta Presencial\n(Sistema externo)" as presencial
+
+turista --> web
+agencia --> web
+admin --> web
+control --> web
+
+web --> kong : HTTPS/REST
+kong --> keycloak : OIDC/OAuth2
+kong --> reservas : REST
+kong --> pagos : REST
+kong --> ingreso : REST
+kong --> interop : REST
+kong --> notif : REST
+kong --> reportes : REST
+
+reservas --> pg
+reservas --> kafka
+pagos --> kafka
+ingreso --> kafka
+notif --> kafka
+
+pagos --> niubiz : API/Webhook
+interop --> pide : API
+notif --> smtp : SMTP/API
+reservas --> presencial : Sync cupos/ventas
+
+reservas --> mongo
+reportes --> mongo
+reportes --> minio
+
+@enduml
